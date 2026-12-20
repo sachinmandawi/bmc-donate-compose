@@ -19,7 +19,9 @@ bmc-donate-compose/
 │   ├── DonateColors.kt      # Theme palette helpers
 │   └── DonateScreen.kt      # DonateScreen (with top bar) & DonateContent (embeddable)
 └── res/drawable/
-    └── ic_buymeacoffee.xml  # Vector cup icon
+    ├── ic_buymeacoffee.xml  # Vector cup icon
+    ├── ic_upi.xml           # NPCI UPI dual-triangle vector icon
+    └── ic_binance.xml       # Binance diamond vector icon
 ```
 
 ## Quick Integration
@@ -38,7 +40,11 @@ DonateScreen(
         appName = "Notispool",
         buyMeACoffeeUrl = "https://buymeacoffee.com/smandavi202",
         githubRepoUrl = "https://github.com/sachinmandawi/Notispool",
-        description = "100% local, open-source & ad-free. If the app helps you, a coffee keeps updates coming."
+        description = "100% local, open-source & ad-free. If the app helps you, your support keeps updates coming.",
+        otherMethods = listOf(
+            DonateMethodPresets.upi("yourname@upi", R.drawable.ic_upi),
+            DonateMethodPresets.binancePay("YOUR_BINANCE_ID", R.drawable.ic_binance)
+        )
     ),
     coffeeIconRes = R.drawable.ic_buymeacoffee,
     palette = DonatePalette.fromColorScheme(
@@ -48,6 +54,7 @@ DonateScreen(
     onBack = { navController.popBackStack() },
     onOpenUrl = { url -> openInBrowser(url) },
     onCopyLink = { url -> copyToClipboard("Support link", url) },
+    onCopyMethod = { label, value -> copyToClipboard(label, value) },
     onShareApp = { shareApp() },
     onReportBug = { openNewIssue() }
 )

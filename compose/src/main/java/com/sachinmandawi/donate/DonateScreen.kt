@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -97,8 +98,80 @@ data class DonateConfig(
     val starSubtitle: String = "Helps others discover $appName",
     val shareSubtitle: String = "Share $appName with a friend",
     val bugReportSubtitle: String = "Send feedback & device info",
-    val showSupportLinkCard: Boolean = true
+    val showSupportLinkCard: Boolean = true,
+    val otherMethods: List<DonatePaymentMethod> = emptyList()
 )
+
+/**
+ * Extra tap-to-copy payment option shown in the "OTHER PAYMENT METHODS" section.
+ */
+@Immutable
+data class DonatePaymentMethod(
+    val id: String,
+    val label: String,
+    val value: String,
+    @DrawableRes val iconRes: Int,
+    val copyLabel: String = label,
+    val badgeText: String? = null,
+    val iconSizeDp: Int = 26,
+    val darkIconBoxBg: Color? = null,
+    val lightIconBoxBg: Color? = null,
+    val darkIconBoxBorder: Color? = null,
+    val lightIconBoxBorder: Color? = null,
+    val darkBadgeBg: Color? = null,
+    val lightBadgeBg: Color? = null,
+    val darkBadgeFg: Color? = null,
+    val lightBadgeFg: Color? = null
+)
+
+/**
+ * Ready-made presets for common Indian & global crypto options.
+ */
+object DonateMethodPresets {
+    fun upi(
+        upiId: String,
+        @DrawableRes iconRes: Int,
+        badgeText: String? = "0% fee • India"
+    ): DonatePaymentMethod = DonatePaymentMethod(
+        id = "upi",
+        label = "UPI",
+        copyLabel = "UPI ID",
+        value = upiId,
+        iconRes = iconRes,
+        badgeText = badgeText,
+        iconSizeDp = 26,
+        lightIconBoxBg = Color.White,
+        darkIconBoxBg = Color(0xFFF8F9FA),
+        lightIconBoxBorder = Color.Black.copy(alpha = 0.08f),
+        darkIconBoxBorder = Color.White.copy(alpha = 0.16f),
+        lightBadgeBg = Color(0xFF15803D).copy(alpha = 0.10f),
+        darkBadgeBg = Color(0xFF4ADE80).copy(alpha = 0.14f),
+        lightBadgeFg = Color(0xFF15803D),
+        darkBadgeFg = Color(0xFF4ADE80)
+    )
+
+    fun binancePay(
+        payId: String,
+        @DrawableRes iconRes: Int,
+        badgeText: String? = "Global crypto"
+    ): DonatePaymentMethod = DonatePaymentMethod(
+        id = "binance",
+        label = "Binance Pay",
+        copyLabel = "Binance Pay ID",
+        value = payId,
+        iconRes = iconRes,
+        badgeText = badgeText,
+        iconSizeDp = 26,
+        lightIconBoxBg = Color(0xFF181A20),
+        darkIconBoxBg = Color(0xFF181A20),
+        lightIconBoxBorder = Color(0xFFF0B90B).copy(alpha = 0.22f),
+        darkIconBoxBorder = Color(0xFFF0B90B).copy(alpha = 0.34f),
+        lightBadgeBg = Color(0xFFF0B90B).copy(alpha = 0.15f),
+        darkBadgeBg = Color(0xFFF0B90B).copy(alpha = 0.15f),
+        lightBadgeFg = Color(0xFF9A6B00),
+        darkBadgeFg = Color(0xFFF0B90B)
+    )
+}
 
 private val SteamXs = floatArrayOf(0.25f, 0.50f, 0.75f)
 private val SteamOffsets = floatArrayOf(0f, 0.34f, 0.68f)
@@ -137,6 +210,7 @@ fun DonateScreen(
     onBack: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onCopyLink: (url: String) -> Unit,
+    onCopyMethod: ((label: String, value: String) -> Unit)? = null,
     onShareApp: (() -> Unit)? = null,
     onReportBug: (() -> Unit)? = null,
     pageTitle: String = "Donate",
@@ -181,6 +255,7 @@ fun DonateScreen(
             palette = palette,
             onOpenUrl = onOpenUrl,
             onCopyLink = onCopyLink,
+            onCopyMethod = onCopyMethod,
             onShareApp = onShareApp,
             onReportBug = onReportBug
         )
@@ -202,6 +277,7 @@ fun DonateContent(
     palette: DonatePalette,
     onOpenUrl: (String) -> Unit,
     onCopyLink: (url: String) -> Unit,
+    onCopyMethod: ((label: String, value: String) -> Unit)? = null,
     onShareApp: (() -> Unit)? = null,
     onReportBug: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -226,13 +302,12 @@ fun DonateContent(
         }
     }
 
-    var copied by remember { mutableStateOf(false) }
+    var copiedKey by remember { mutableStateOf<String?>(null) }
     var copySeq by remember { mutableIntStateOf(0) }
     LaunchedEffect(copySeq) {
         if (copySeq > 0) {
-            copied = true
             delay(1600L)
-            copied = false
+            copiedKey = null
         }
     }
 
@@ -488,59 +563,62 @@ fun DonateContent(
             }
         }
 
-        if (config.showSupportLinkCard) {
+        val hasOtherMethods = config.otherMethods.isNotEmpty()
+        if (hasOtherMethods || config.showSupportLinkCard) {
             item {
-                DonateSectionLabel("SUPPORT LINK", palette)
+                DonateSectionLabel(
+                    if (hasOtherMethods) "OTHER PAYMENT METHODS" else "SUPPORT LINK",
+                    palette
+                )
                 DonateGroupCard(bg = cardBg, border = cardBorder) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.Button, onClickLabel = "Copy support link") {
+                    var renderedAny = false
+                    config.otherMethods.forEach { method ->
+                        if (renderedAny) DonateDivider(palette)
+                        DonatePaymentRow(
+                            iconRes = method.iconRes,
+                            iconBoxBg = (if (palette.isDark) method.darkIconBoxBg else method.lightIconBoxBg) ?: palette.surface,
+                            iconBoxBorder = (if (palette.isDark) method.darkIconBoxBorder else method.lightIconBoxBorder) ?: Color.Transparent,
+                            iconSizeDp = method.iconSizeDp,
+                            title = method.label,
+                            badgeText = method.badgeText,
+                            badgeBg = (if (palette.isDark) method.darkBadgeBg else method.lightBadgeBg) ?: Color.Transparent,
+                            badgeFg = (if (palette.isDark) method.darkBadgeFg else method.lightBadgeFg) ?: palette.accent,
+                            value = method.value,
+                            copied = copiedKey == method.id,
+                            palette = palette,
+                            onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                copiedKey = method.id
+                                copySeq += 1
+                                if (onCopyMethod != null) {
+                                    onCopyMethod(method.copyLabel, method.value)
+                                } else {
+                                    onCopyLink(method.value)
+                                }
+                            }
+                        )
+                        renderedAny = true
+                    }
+                    if (config.showSupportLinkCard) {
+                        if (renderedAny) DonateDivider(palette)
+                        DonatePaymentRow(
+                            iconRes = coffeeIconRes,
+                            iconBoxBg = DonatePalette.BmcYellow,
+                            iconBoxBorder = Color.Transparent,
+                            iconSizeDp = 21,
+                            title = if (hasOtherMethods) "Buy Me a Coffee Link" else "Buy Me a Coffee",
+                            badgeText = null,
+                            badgeBg = Color.Transparent,
+                            badgeFg = Color.Transparent,
+                            value = config.displayUrl,
+                            copied = copiedKey == "bmc",
+                            palette = palette,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                copiedKey = "bmc"
                                 copySeq += 1
                                 onCopyLink(config.buyMeACoffeeUrl)
                             }
-                            .padding(horizontal = 14.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(DonatePalette.BmcYellow),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(coffeeIconRes),
-                                contentDescription = null,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(13.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Buy Me a Coffee",
-                                color = palette.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = if (copied) "Link copied to clipboard" else config.displayUrl,
-                                color = if (copied) palette.accent else palette.muted,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Icon(
-                            imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                            contentDescription = null,
-                            tint = if (copied) palette.accent else palette.muted,
-                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -662,6 +740,95 @@ private fun DonateGroupCard(
             .border(0.8.dp, border, RoundedCornerShape(18.dp)),
         content = content
     )
+}
+
+@Composable
+private fun DonatePaymentRow(
+    @DrawableRes iconRes: Int,
+    iconBoxBg: Color,
+    iconBoxBorder: Color,
+    iconSizeDp: Int,
+    title: String,
+    badgeText: String?,
+    badgeBg: Color,
+    badgeFg: Color,
+    value: String,
+    copied: Boolean,
+    palette: DonatePalette,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClickLabel = "Copy $title") { onClick() }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(iconBoxBg)
+                .then(
+                    if (iconBoxBorder.alpha > 0f) {
+                        Modifier.border(1.dp, iconBoxBorder, RoundedCornerShape(12.dp))
+                    } else {
+                        Modifier
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(iconSizeDp.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    color = palette.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (!badgeText.isNullOrBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = badgeText,
+                        color = badgeFg,
+                        fontSize = 9.8.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(badgeBg)
+                            .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (copied) "Copied to clipboard" else value,
+                color = if (copied) palette.accent else palette.muted,
+                fontSize = 12.sp,
+                fontWeight = if (copied) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Icon(
+            imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+            contentDescription = null,
+            tint = if (copied) palette.accent else palette.muted,
+            modifier = Modifier.size(18.dp)
+        )
+    }
 }
 
 @Composable
