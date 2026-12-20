@@ -563,17 +563,39 @@ fun DonateContent(
             }
         }
 
-        val hasOtherMethods = config.otherMethods.isNotEmpty()
-        if (hasOtherMethods || config.showSupportLinkCard) {
+        if (config.showSupportLinkCard) {
             item {
-                DonateSectionLabel(
-                    if (hasOtherMethods) "OTHER PAYMENT METHODS" else "SUPPORT LINK",
-                    palette
-                )
+                DonateSectionLabel("SUPPORT LINK", palette)
                 DonateGroupCard(bg = cardBg, border = cardBorder) {
-                    var renderedAny = false
-                    config.otherMethods.forEach { method ->
-                        if (renderedAny) DonateDivider(palette)
+                    DonatePaymentRow(
+                        iconRes = coffeeIconRes,
+                        iconBoxBg = DonatePalette.BmcYellow,
+                        iconBoxBorder = Color.Transparent,
+                        iconSizeDp = 21,
+                        title = "Buy Me a Coffee",
+                        badgeText = null,
+                        badgeBg = Color.Transparent,
+                        badgeFg = Color.Transparent,
+                        value = config.displayUrl,
+                        copied = copiedKey == "bmc",
+                        palette = palette,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            copiedKey = "bmc"
+                            copySeq += 1
+                            onCopyLink(config.buyMeACoffeeUrl)
+                        }
+                    )
+                }
+            }
+        }
+
+        if (config.otherMethods.isNotEmpty()) {
+            item {
+                DonateSectionLabel("OTHER PAYMENT METHODS", palette)
+                DonateGroupCard(bg = cardBg, border = cardBorder) {
+                    config.otherMethods.forEachIndexed { index, method ->
+                        if (index > 0) DonateDivider(palette)
                         DonatePaymentRow(
                             iconRes = method.iconRes,
                             iconBoxBg = (if (palette.isDark) method.darkIconBoxBg else method.lightIconBoxBg) ?: palette.surface,
@@ -595,29 +617,6 @@ fun DonateContent(
                                 } else {
                                     onCopyLink(method.value)
                                 }
-                            }
-                        )
-                        renderedAny = true
-                    }
-                    if (config.showSupportLinkCard) {
-                        if (renderedAny) DonateDivider(palette)
-                        DonatePaymentRow(
-                            iconRes = coffeeIconRes,
-                            iconBoxBg = DonatePalette.BmcYellow,
-                            iconBoxBorder = Color.Transparent,
-                            iconSizeDp = 21,
-                            title = if (hasOtherMethods) "Buy Me a Coffee Link" else "Buy Me a Coffee",
-                            badgeText = null,
-                            badgeBg = Color.Transparent,
-                            badgeFg = Color.Transparent,
-                            value = config.displayUrl,
-                            copied = copiedKey == "bmc",
-                            palette = palette,
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                copiedKey = "bmc"
-                                copySeq += 1
-                                onCopyLink(config.buyMeACoffeeUrl)
                             }
                         )
                     }
